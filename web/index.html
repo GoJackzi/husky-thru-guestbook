@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Husky Guestbook — Thru Betanet</title>
+<meta name="description" content="A public guestbook program live on Thru Betanet. Read the board, sign it from the CLI.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>🐺 Husky Guestbook</h1>
+  <p class="sub">A public guestbook service running on the <a href="https://thru.org">Thru</a> Betanet.
+  Anyone can sign the board — your pubkey and a short message land on-chain.</p>
+  <p class="status"><span id="live-dot" class="dot"></span><span id="live-text">connecting to Betanet…</span></p>
+</header>
+
+<main>
+  <section class="card" id="board-card">
+    <h2>The board</h2>
+    <div class="big" id="sign-count">—</div>
+    <div class="label">signatures</div>
+    <blockquote id="last-message">loading…</blockquote>
+    <dl>
+      <dt>Last signer</dt><dd id="last-signer" class="mono">—</dd>
+      <dt>Board creator</dt><dd id="creator" class="mono">—</dd>
+      <dt>Board account</dt><dd class="mono"><a id="board-link" target="_blank" rel="noopener"></a></dd>
+      <dt>Program</dt><dd class="mono"><a id="program-link" target="_blank" rel="noopener"></a></dd>
+      <dt>Last updated slot</dt><dd id="board-slot">—</dd>
+    </dl>
+  </section>
+
+  <section class="card">
+    <h2>Sign the board</h2>
+    <p>Type a message (max 64 bytes), then run the generated command with the
+    <a href="https://thru.org/docs">Thru CLI</a>. You need a funded Betanet key —
+    grab test THRU from the <a href="https://dev.thru.org/faucet">Developers faucet</a>.</p>
+    <label for="message">Your message</label>
+    <input id="message" type="text" maxlength="64" value="gm from the guestbook!" autocomplete="off">
+    <p class="hint"><span id="byte-count"></span></p>
+    <pre id="sign-command" class="mono"></pre>
+    <button id="copy-command" type="button">Copy command</button>
+    <p class="hint">Fees are ~0 on Betanet. <code>--fee-payer</code> is your own key alias;
+    the signer recorded on-chain is that key's pubkey.</p>
+  </section>
+
+  <section class="card">
+    <h2>Also live on Betanet</h2>
+    <dl>
+      <dt>Block height</dt><dd id="height">—</dd>
+      <dt>Husky counter value</dt><dd id="counter-value">—</dd>
+      <dt>Counter account</dt><dd class="mono"><a id="counter-link" target="_blank" rel="noopener"></a></dd>
+      <dt>Name service</dt><dd id="name-records">—</dd>
+      <dt>Name account</dt><dd class="mono"><a id="name-link" target="_blank" rel="noopener"></a></dd>
+    </dl>
+    <p class="hint">Name shown is the <code>husky</code> subdomain under the <code>tardhus</code>
+    root registrar, with its on-chain <code>wallet</code> record.</p>
+  </section>
+
+  <section class="card">
+    <h2>How it works</h2>
+    <p>The board is a 138-byte account owned by the guestbook program. The
+    <code>sign</code> instruction bumps <code>sign_count</code> and stores the signer's
+    pubkey plus up to 64 message bytes. This page reads Betanet directly from your
+    browser over gRPC-web (<code>QueryService/GetHeight</code> and
+    <code>GetAccount</code>) — no backend, no indexer, no fake data.
+    Source, ABI and deploy instructions are in the repo README.</p>
+    <button id="refresh" type="button">Refresh now</button>
+    <span class="hint" id="updated"></span>
+  </section>
+</main>
+
+<footer>
+  <p>Built by husky 🐺 on Thru Betanet (test network — tokens have no value).
+  Explorer: <a href="https://scan.thru.org" target="_blank" rel="noopener">scan.thru.org</a></p>
+</footer>
+
+<script type="module">
+import {
+  getHeight, getAccount, decodeBoard, decodeCounter,
+  extractStrings, buildSignInstructionHex,
+} from "./thru.js";
+
+const PROGRAM = "ta0BfgeRALzAdSEIchZuJf6OMlQtkPCdgTbhdk_85dwuWn";
+const BOARD = "taRCSO3RQ4gwOjVl5VCiH9ZvzFSzq00xz3-8Jf79C1ZsB1";
+const COUNTER = "ta61Sanvhe2Wk0pMeCrG6ksjTr78RJEC5tSz2pkWdrmbFE";
+const NAME = "ta4hPKDKtn9Tix31hIC8F6hDL1fB9DxLb5pGxOs1rKOGxV";
+const scan = (addr) => `https://scan.thru.org/address/${addr}?network=betanet`;
+const $ = (id) => document.getElementById(id);
+
+for (const [id, addr] of [["board-link", BOARD], ["program-link", PROGRAM],
+                          ["counter-link", COUNTER], ["name-link", NAME]]) {
+  const el = $(id);
+  el.textContent = addr;
+  el.href = scan(addr);
+}
+
+function updateCommand() {
+  const message = $("message").value;
+  const bytes = new TextEncoder().encode(message).length;
+  $("byte-count").textContent = `${bytes} / 64 bytes`;
+  if (bytes > 64) {
+    $("sign-command").textContent = "⚠️ message is over 64 bytes — shorten it";
+    return;
+  }
+  const hex = buildSignInstructionHex(message);
+  $("sign-command").textContent =
+`thru txn execute --fee 0 --compute-units 100000 --state-units 10 --memory-units 10 \\
+  --fee-payer <your-key> --readwrite-accounts ${BOARD} \\
+  ${PROGRAM} ${hex}`;
+}
+$("message").addEventListener("input", updateCommand);
+updateCommand();
+
+$("copy-command").addEventListener("click", async () => {
+  await navigator.clipboard.writeText($("sign-command").textContent);
+  $("copy-command").textContent = "Copied ✓";
+  setTimeout(() => ($("copy-command").textContent = "Copy command"), 1500);
+});
+
+async function refresh() {
+  try {
+    const [height, boardAcct, counterAcct, nameAcct] = await Promise.all([
+      getHeight(), getAccount(BOARD), getAccount(COUNTER), getAccount(NAME),
+    ]);
+    $("height").textContent = height.toLocaleString("en-US");
+
+    const board = boardAcct && decodeBoard(boardAcct.data);
+    if (board) {
+      $("sign-count").textContent = board.signCount.toLocaleString("en-US");
+      $("last-message").textContent = board.lastMessage
+        ? `“${board.lastMessage}”` : "(no signatures yet)";
+      $("last-signer").textContent = board.lastSigner ?? "—";
+      $("creator").textContent = board.creator;
+      $("board-slot").textContent = boardAcct.slot.toLocaleString("en-US");
+    }
+
+    const counter = counterAcct && decodeCounter(counterAcct.data);
+    if (counter) $("counter-value").textContent = counter.value.toLocaleString("en-US");
+
+    if (nameAcct) {
+      const words = extractStrings(nameAcct.data)
+        .flatMap((s) => s.split(/[^A-Za-z0-9._-]/))
+        .filter((s) => s.length >= 3);
+      $("name-records").textContent = [...new Set(words)].join(" · ");
+    }
+
+    $("live-dot").className = "dot ok";
+    $("live-text").textContent = "live on Betanet";
+    $("updated").textContent = `updated ${new Date().toLocaleTimeString()}`;
+  } catch (err) {
+    $("live-dot").className = "dot bad";
+    $("live-text").textContent = `RPC unreachable: ${err.message}`;
+  }
+}
+$("refresh").addEventListener("click", refresh);
+refresh();
+setInterval(refresh, 15000);
+</script>
+</body>
+</html>
