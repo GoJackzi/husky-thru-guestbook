@@ -1,0 +1,12 @@
+{
+  "name": "husky-guestbook",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Public guestbook program + static web app on Thru Betanet",
+  "license": "MIT",
+  "scripts": {
+    "verify": "node tools/verify-live.mjs",
+    "serve": "python3 -m http.server 8000 --directory web"
+  }
+}
