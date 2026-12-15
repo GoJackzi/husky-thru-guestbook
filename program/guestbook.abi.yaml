@@ -1,0 +1,140 @@
+abi:
+  package: "husky.program.guestbook"
+  abi-version: 1
+  package-version: "0.1.0"
+  description: "ABI definitions for the husky guestbook program on Thru Betanet"
+  imports: []
+  options:
+    program-metadata:
+      root-types:
+        instruction-root: "GuestbookInstruction"
+        account-root: "GuestbookProgramAccount"
+types:
+  - name: "GuestbookInstruction"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "instruction_type"
+            field-type:
+              primitive: u32
+          - name: "payload"
+            field-type:
+              enum:
+                packed: true
+                tag-ref:
+                  field-ref:
+                    path: ["instruction_type"]
+                variants:
+                  - name: "create_board"
+                    tag-value: 0
+                    variant-type:
+                      type-ref:
+                        name: "GuestbookCreateArgs"
+                  - name: "sign"
+                    tag-value: 1
+                    variant-type:
+                      type-ref:
+                        name: "GuestbookSignArgs"
+  - name: "GuestbookCreateArgs"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "account_index"
+            field-type:
+              primitive: u16
+          - name: "seed"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 32
+                element-type:
+                  primitive: u8
+          - name: "proof_size"
+            field-type:
+              primitive: u32
+          - name: "proof"
+            field-type:
+              array:
+                size:
+                  field-ref:
+                    path: ["proof_size"]
+                element-type:
+                  primitive: u8
+  - name: "GuestbookSignArgs"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "account_index"
+            field-type:
+              primitive: u16
+          - name: "message_len"
+            field-type:
+              primitive: u8
+          - name: "message"
+            field-type:
+              array:
+                size:
+                  field-ref:
+                    path: ["message_len"]
+                element-type:
+                  primitive: u8
+  - name: "GuestbookBoard"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "sign_count"
+            field-type:
+              primitive: u64
+          - name: "creator_pubkey"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 32
+                element-type:
+                  primitive: u8
+          - name: "last_signer_pubkey"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 32
+                element-type:
+                  primitive: u8
+          - name: "last_message_len"
+            field-type:
+              primitive: u8
+          - name: "last_message"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 64
+                element-type:
+                  primitive: u8
+  - name: "GuestbookProgramAccount"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "account_type"
+            field-type:
+              primitive: u8
+          - name: "payload"
+            field-type:
+              enum:
+                packed: true
+                tag-ref:
+                  field-ref:
+                    path: ["account_type"]
+                variants:
+                  - name: "board_v1"
+                    tag-value: 1
+                    variant-type:
+                      type-ref:
+                        name: "GuestbookBoard"
