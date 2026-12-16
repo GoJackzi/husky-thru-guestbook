@@ -23,7 +23,7 @@ Deploy tx: `tsjA43zBI5D1AG0DcsoMJIOK9KY7hnrpLSXtEUA7Xr5XR4TU6qrFsdF2jAlpTyTG8rwm
 
 **In the browser (v2):** open the live frontend, tap **Connect wallet**,
 type a message, tap **Sign with wallet**, and approve in Thru's wallet
-window. Signing uses the official `@thru/wallet@0.5.6` BrowserSDK
+window (it opens inline on the page). Signing uses the official `@thru/wallet@0.5.6` BrowserSDK, loaded as a single bundled file (`esm.sh/@thru/wallet@0.5.6?bundle`) and preloaded on page open — the unbundled build fans out into ~100 module requests and made Connect look dead
 (pinned-version ESM from esm.sh, loaded only on connect) with Thru's hosted
 wallet iframe (`https://app.tid.sh/embedded`). The wallet builds and signs
 the transaction; the page submits the signed bytes and refreshes the board.
