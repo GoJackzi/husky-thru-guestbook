@@ -21,9 +21,18 @@ Deploy tx: `tsjA43zBI5D1AG0DcsoMJIOK9KY7hnrpLSXtEUA7Xr5XR4TU6qrFsdF2jAlpTyTG8rwm
 
 ## Sign the board
 
-You need the [Thru CLI](https://thru.org/docs) and a Betanet key funded with
-test THRU from the [Developers faucet](https://dev.thru.org/faucet). The web
-page generates this command for any message; by hand:
+**In the browser (v2):** open the live frontend, tap **Connect wallet**,
+type a message, tap **Sign with wallet**, and approve in Thru's wallet
+window. Signing uses the official `@thru/wallet@0.5.6` BrowserSDK
+(pinned-version ESM from esm.sh, loaded only on connect) with Thru's hosted
+wallet iframe (`https://app.tid.sh/embedded`). The wallet builds and signs
+the transaction; the page submits the signed bytes and refreshes the board.
+This page never sees keys or passkeys, has no backend, and stores nothing.
+
+**Via CLI:** you need the [Thru CLI](https://thru.org/docs) and a Betanet
+key funded with test THRU from the
+[Developers faucet](https://dev.thru.org/faucet). The web page also
+generates this command for any message; by hand:
 
 ```bash
 # instruction = 01000000 0200 <message-len:u8> <message bytes>
@@ -106,7 +115,7 @@ node tools/verify-live.mjs
 
 ```
 program/   C program (examples/husky_guestbook.c/.h), ABI yaml, makefiles
-web/       index.html + styles.css + thru.js (gRPC-web read client)
+web/       index.html + styles.css + thru.js (gRPC-web read client) + wallet.js (@thru/wallet signing)
 tools/     verify-live.mjs headless live-data check
 ```
 
