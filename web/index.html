@@ -36,10 +36,12 @@
     Signing happens in Thru's own wallet window; this page never sees your
     keys. Fees are ~0 on Betanet (test network).</p>
     <div class="wallet-row">
-      <button id="connect-wallet" type="button">Connect wallet</button>
+      <button id="connect-wallet" type="button" disabled>Loading wallet…</button>
       <span id="wallet-address" class="mono hint"></span>
       <button id="disconnect-wallet" type="button" class="ghost" hidden>Disconnect</button>
     </div>
+    <p id="connect-status" class="hint" role="status">Loading the Thru wallet…</p>
+    <div id="wallet-container" hidden></div>
     <label for="message">Your message</label>
     <input id="message" type="text" maxlength="64" value="gm from the guestbook!" autocomplete="off">
     <p class="hint"><span id="byte-count"></span></p>
@@ -93,7 +95,7 @@ import {
   getHeight, getAccount, decodeBoard, decodeCounter,
   extractStrings, buildSignInstructionHex, buildSignInstructionBytes,
 } from "./thru.js";
-import { connectWallet, disconnectWallet, signAndSubmit } from "./wallet.js";
+import { preloadWallet, connectWallet, disconnectWallet, signAndSubmit } from "./wallet.js";
 
 const PROGRAM = "ta0BfgeRALzAdSEIchZuJf6OMlQtkPCdgTbhdk_85dwuWn";
 const BOARD = "taRCSO3RQ4gwOjVl5VCiH9ZvzFSzq00xz3-8Jf79C1ZsB1";
@@ -134,22 +136,51 @@ $("copy-command").addEventListener("click", async () => {
 
 // ---- wallet connect + sign ----
 let walletConnected = false;
+let walletLoaded = false;
 const setStatus = (text) => { $("sign-status").textContent = text; };
+const setConnectStatus = (text) => { $("connect-status").textContent = text; };
+
+// Preload the wallet SDK + iframe as soon as the page opens, so tapping
+// Connect opens the wallet window immediately instead of downloading first.
+async function loadWallet() {
+  $("connect-wallet").disabled = true;
+  $("connect-wallet").textContent = "Loading wallet…";
+  setConnectStatus("Loading the Thru wallet…");
+  try {
+    await preloadWallet();
+    walletLoaded = true;
+    $("connect-wallet").disabled = false;
+    $("connect-wallet").textContent = "Connect wallet";
+    setConnectStatus("Wallet ready — tap Connect wallet. The Thru wallet will open below; sign in with Face ID / passkey there.");
+  } catch (err) {
+    console.error("wallet preload failed", err);
+    walletLoaded = false;
+    $("connect-wallet").disabled = false;
+    $("connect-wallet").textContent = "Retry loading wallet";
+    setConnectStatus(`⚠️ Wallet failed to load: ${err.message ?? err}. Tap retry, or sign via the CLI below.`);
+  }
+}
+loadWallet();
 
 $("connect-wallet").addEventListener("click", async () => {
+  if (!walletLoaded) { loadWallet(); return; }
   $("connect-wallet").disabled = true;
-  setStatus("Opening Thru wallet… approve the connection there.");
+  $("connect-wallet").textContent = "Opening wallet…";
+  setConnectStatus("Opening Thru wallet window — approve the connection there (Face ID / passkey).");
   try {
-    const address = await connectWallet();
+    const address = await connectWallet($("wallet-container"));
     walletConnected = true;
     $("wallet-address").textContent = address;
     $("connect-wallet").textContent = "Wallet connected ✓";
     $("disconnect-wallet").hidden = false;
     $("sign-wallet").disabled = false;
+    setConnectStatus("Connected ✓");
     setStatus("Connected. Type a message and tap Sign.");
   } catch (err) {
+    console.error("wallet connect failed", err);
     $("connect-wallet").disabled = false;
-    setStatus(`Connect failed: ${err.message ?? err}. You can still sign via the CLI below.`);
+    $("connect-wallet").textContent = "Connect wallet";
+    setConnectStatus(`⚠️ Connect failed: ${err.message ?? err}. Tap Connect to try again, or sign via the CLI below.`);
   }
 });
 
