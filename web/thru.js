@@ -237,8 +237,10 @@ export function extractStrings(data, minLength = 3) {
   return strings;
 }
 
-/** Build the sign instruction hex for a message (max 64 UTF-8 bytes). */
-export function buildSignInstructionHex(message, accountIndex = 2) {
+/** Build the sign instruction bytes for a message (max 64 UTF-8 bytes).
+ * Account index 2 = board, matching the CLI/wallet account ordering
+ * [fee payer, program, board]. */
+export function buildSignInstructionBytes(message, accountIndex = 2) {
   const bytes = new TextEncoder().encode(message);
   if (bytes.length > 64) throw new Error("message is over 64 bytes");
   const instr = new Uint8Array(7 + bytes.length);
@@ -247,5 +249,11 @@ export function buildSignInstructionHex(message, accountIndex = 2) {
   view.setUint16(4, accountIndex, true);
   instr[6] = bytes.length;
   instr.set(bytes, 7);
-  return [...instr].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return instr;
+}
+
+/** Build the sign instruction hex for a message (max 64 UTF-8 bytes). */
+export function buildSignInstructionHex(message, accountIndex = 2) {
+  return [...buildSignInstructionBytes(message, accountIndex)]
+    .map((b) => b.toString(16).padStart(2, "0")).join("");
 }

@@ -32,16 +32,29 @@
 
   <section class="card">
     <h2>Sign the board</h2>
-    <p>Type a message (max 64 bytes), then run the generated command with the
-    <a href="https://thru.org/docs">Thru CLI</a>. You need a funded Betanet key —
-    grab test THRU from the <a href="https://dev.thru.org/faucet">Developers faucet</a>.</p>
+    <p>Connect your Thru wallet and sign right here — no CLI needed.
+    Signing happens in Thru's own wallet window; this page never sees your
+    keys. Fees are ~0 on Betanet (test network).</p>
+    <div class="wallet-row">
+      <button id="connect-wallet" type="button">Connect wallet</button>
+      <span id="wallet-address" class="mono hint"></span>
+      <button id="disconnect-wallet" type="button" class="ghost" hidden>Disconnect</button>
+    </div>
     <label for="message">Your message</label>
     <input id="message" type="text" maxlength="64" value="gm from the guestbook!" autocomplete="off">
     <p class="hint"><span id="byte-count"></span></p>
-    <pre id="sign-command" class="mono"></pre>
-    <button id="copy-command" type="button">Copy command</button>
-    <p class="hint">Fees are ~0 on Betanet. <code>--fee-payer</code> is your own key alias;
-    the signer recorded on-chain is that key's pubkey.</p>
+    <button id="sign-wallet" type="button" disabled>Sign with wallet</button>
+    <p id="sign-status" class="hint" role="status"></p>
+    <details>
+      <summary>Prefer the CLI?</summary>
+      <p class="hint">Run this with the <a href="https://thru.org/docs">Thru CLI</a>
+      and a funded Betanet key (test THRU from the
+      <a href="https://dev.thru.org/faucet">Developers faucet</a>).
+      <code>--fee-payer</code> is your own key alias; the signer recorded
+      on-chain is that key's pubkey.</p>
+      <pre id="sign-command" class="mono"></pre>
+      <button id="copy-command" type="button">Copy command</button>
+    </details>
   </section>
 
   <section class="card">
@@ -78,8 +91,9 @@
 <script type="module">
 import {
   getHeight, getAccount, decodeBoard, decodeCounter,
-  extractStrings, buildSignInstructionHex,
+  extractStrings, buildSignInstructionHex, buildSignInstructionBytes,
 } from "./thru.js";
+import { connectWallet, disconnectWallet, signAndSubmit } from "./wallet.js";
 
 const PROGRAM = "ta0BfgeRALzAdSEIchZuJf6OMlQtkPCdgTbhdk_85dwuWn";
 const BOARD = "taRCSO3RQ4gwOjVl5VCiH9ZvzFSzq00xz3-8Jf79C1ZsB1";
@@ -116,6 +130,68 @@ $("copy-command").addEventListener("click", async () => {
   await navigator.clipboard.writeText($("sign-command").textContent);
   $("copy-command").textContent = "Copied ✓";
   setTimeout(() => ($("copy-command").textContent = "Copy command"), 1500);
+});
+
+// ---- wallet connect + sign ----
+let walletConnected = false;
+const setStatus = (text) => { $("sign-status").textContent = text; };
+
+$("connect-wallet").addEventListener("click", async () => {
+  $("connect-wallet").disabled = true;
+  setStatus("Opening Thru wallet… approve the connection there.");
+  try {
+    const address = await connectWallet();
+    walletConnected = true;
+    $("wallet-address").textContent = address;
+    $("connect-wallet").textContent = "Wallet connected ✓";
+    $("disconnect-wallet").hidden = false;
+    $("sign-wallet").disabled = false;
+    setStatus("Connected. Type a message and tap Sign.");
+  } catch (err) {
+    $("connect-wallet").disabled = false;
+    setStatus(`Connect failed: ${err.message ?? err}. You can still sign via the CLI below.`);
+  }
+});
+
+$("disconnect-wallet").addEventListener("click", async () => {
+  try { await disconnectWallet(); } catch { /* already disconnected */ }
+  walletConnected = false;
+  $("wallet-address").textContent = "";
+  $("connect-wallet").disabled = false;
+  $("connect-wallet").textContent = "Connect wallet";
+  $("disconnect-wallet").hidden = true;
+  $("sign-wallet").disabled = true;
+  setStatus("Disconnected.");
+});
+
+$("sign-wallet").addEventListener("click", async () => {
+  if (!walletConnected) return;
+  const message = $("message").value;
+  let instructionBytes;
+  try {
+    instructionBytes = buildSignInstructionBytes(message);
+  } catch (err) {
+    setStatus(`⚠️ ${err.message}`);
+    return;
+  }
+  $("sign-wallet").disabled = true;
+  setStatus("Approve the signature in the Thru wallet window…");
+  try {
+    const signature = await signAndSubmit({
+      programAddress: PROGRAM, boardAddress: BOARD, instructionBytes,
+    });
+    setStatus(`Signed ✓ tx ${signature} — refreshing board…`);
+    for (let i = 0; i < 5; i++) {
+      await new Promise((r) => setTimeout(r, 3000));
+      await refresh();
+      if ($("last-message").textContent.includes(message)) break;
+    }
+    setStatus(`Signed ✓ tx ${signature}`);
+  } catch (err) {
+    setStatus(`Sign failed: ${err.message ?? err}. Nothing was submitted — try again or use the CLI.`);
+  } finally {
+    $("sign-wallet").disabled = !walletConnected;
+  }
 });
 
 async function refresh() {
