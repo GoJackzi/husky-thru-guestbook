@@ -4,6 +4,8 @@ A public guestbook service on the [Thru](https://thru.org) Betanet: an on-chain
 C program anyone can sign, plus a dependency-free static web page that reads the
 board live from Betanet RPC in the browser.
 
+**Live frontend: https://husky-thru-guestbook.netlify.app/**
+
 ## Deployed on Betanet
 
 - Program: `ta0BfgeRALzAdSEIchZuJf6OMlQtkPCdgTbhdk_85dwuWn`
